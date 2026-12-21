@@ -62,6 +62,11 @@
   dialog img { max-width: 100%; max-height: 80vh; margin: 0 auto; border-radius: 12px; display: block; }
   dialog p { text-align: center; color: #fff; margin: 8px 0 0; font: 900 18px var(--mincho); }
   dialog p small { display: block; font: 12px sans-serif; color: #ccc; }
+  .hall { background: linear-gradient(135deg, rgba(216,184,99,.14), rgba(176,107,255,.1)); border: 1px solid #6b5a2c;
+          border-radius: 12px; padding: 12px 16px; margin-bottom: 22px; }
+  .hall h2 { margin: 0 0 6px; font: 900 16px var(--mincho); color: var(--gold); letter-spacing: .1em; }
+  .hall ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+  .hall time { color: var(--dim); font-size: 12px; margin-left: 6px; }
   footer { color: var(--dim); font-size: 12px; text-align: center; margin-top: 40px; }
 </style>
 </head>
@@ -75,8 +80,10 @@
     <datalist id="names"></datalist>
   </div>
   <ul class="ranking" id="ranking" aria-label="集めた人"></ul>
+  <div class="hall" id="hall" hidden><h2>殿堂</h2><ul></ul></div>
   <div id="view"><p class="empty">読み込み中…</p></div>
-  <footer>カードの絵は AI で作っています（絵師名のかっこ内が使った AI）。</footer>
+  <footer>ダブったカードは「妖気」になります。チャットで「!交換 妖怪の名前」と書くと、妖気で持っていないカードと交換できます（N10・R25・SR80・SSR300）。<br>
+    カードの絵は AI で作っています（絵師名のかっこ内が使った AI）。</footer>
 </main>
 <dialog id="big"><img alt=""><p></p></dialog>
 <script>
@@ -112,7 +119,7 @@
     const img = d.querySelector("img");
     img.hidden = !c.img;
     if (c.img) { img.src = encodeURI(c.img); img.alt = c.yokai; }
-    d.querySelector("p").replaceChildren(`${c.rarity}『${c.yokai}』`, el("small", { textContent: `illust: ${c.artist}（${c.ai}）` }));
+    d.querySelector("p").replaceChildren(`${c.rarity}『${c.yokai}』`, el("small", { textContent: `illust: ${c.artist}（${c.ai}）　持っている人 ${c.owners ?? "?"} 人` }));
     d.showModal();
   }
   document.getElementById("big").onclick = (e) => e.currentTarget.close();
@@ -130,7 +137,7 @@
     bar.firstChild.style.width = `${(have / data.total) * 100}%`;
     const head = el("div", { className: "who" },
       el("h2", { textContent: `${u.name} の図鑑` }),
-      el("div", { className: "stats", textContent: `${have} / ${data.total} 種　別絵柄 ${u.alts.length} / ${data.altTotal}　${u.pulls} 枚引いた` }), bar);
+      el("div", { className: "stats", textContent: `${have} / ${data.total} 種　別絵柄 ${u.alts.length} / ${data.altTotal}　${u.pulls} 枚引いた　妖気 ${u.yoki ?? 0}` }), bar);
     const sections = RARITIES.map((r) => {
       const list = data.cards.filter((c) => c.rarity === r);
       const got = list.filter((c) => u.owned[c.yokai]).length;
@@ -154,7 +161,14 @@
   // data.json はボットが更新する。キャッシュで古い図鑑が出ないよう毎回取り直す
   fetch(`data.json?t=${Date.now()}`).then((r) => r.json()).then((d) => {
     data = d;
-    document.getElementById("updated").textContent = `（${new Date(d.updated).toLocaleString("ja-JP")} 更新）`;
+    const st = d.stats ? `みんなで ${d.stats.pulls} 枚・${d.stats.players} 人が引いた。` : "";
+    document.getElementById("updated").textContent = `${st}（${new Date(d.updated).toLocaleString("ja-JP")} 更新）`;
+    // 殿堂: UR を引いた人と、全種類そろえた人（新しい順）
+    const hall = document.getElementById("hall");
+    hall.hidden = !d.hall?.length;
+    hall.querySelector("ul").replaceChildren(...[...(d.hall ?? [])].reverse().map((h) => el("li", {
+      textContent: h.type === "UR" ? `🌈 ${h.name} が UR『${h.yokai}』を引いた` : `👑 ${h.name} が全 ${d.total} 種コンプリート`,
+    }, el("time", { dateTime: h.at, textContent: new Date(h.at).toLocaleDateString("ja-JP") }))));
     document.getElementById("names").replaceChildren(...d.users.map((u) => el("option", { value: u.name })));
     document.getElementById("ranking").replaceChildren(...d.users.slice(0, 30).map((u) => {
       const b = el("button", { type: "button", textContent: u.name }, el("small", { textContent: `${Object.keys(u.owned).length}種` }));

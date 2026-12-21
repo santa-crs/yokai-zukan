@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>妖怪ガチャ図鑑</title>
+<style>
+  :root { --bg: #0d1120; --panel: #161c31; --line: #2c3556; --gold: #d8b863; --text: #efe6cf; --dim: #8d93a8;
+          --mincho: "Yu Mincho", "游明朝", "Hiragino Mincho ProN", "Noto Serif JP", serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(ellipse at top, #1d2546, var(--bg) 60%) fixed; color: var(--text);
+         font: 15px/1.6 "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 16px 60px; }
+  h1 { font: 900 clamp(28px, 5vw, 42px) var(--mincho); letter-spacing: .12em; margin: 0; color: var(--gold);
+       text-shadow: 0 2px 12px rgba(216,184,99,.35); }
+  .sub { color: var(--dim); font-size: 13px; margin: 4px 0 22px; }
+  .find { display: flex; gap: 8px; flex-wrap: wrap; }
+  .find input { flex: 1; min-width: 200px; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line);
+                background: var(--panel); color: var(--text); font-size: 16px; }
+  .find input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+  .ranking { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 26px; padding: 0; list-style: none; }
+  .ranking button { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 99px;
+                    padding: 4px 12px; cursor: pointer; font-size: 13px; }
+  .ranking button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
+  .ranking button:hover { border-color: var(--gold); }
+  .ranking small { color: var(--dim); margin-left: 4px; }
+  .who { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: end; background: var(--panel);
+         border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-bottom: 26px; }
+  .who h2 { margin: 0; font: 900 24px var(--mincho); }
+  .who .stats { color: var(--dim); font-size: 13px; text-align: right; }
+  .bar { grid-column: 1 / -1; height: 10px; border-radius: 99px; background: #0a0d18; overflow: hidden; }
+  .bar span { display: block; height: 100%; background: linear-gradient(90deg, #a87410, #ffe27a); border-radius: inherit; }
+  .empty { color: var(--dim); text-align: center; padding: 40px 0; }
+  section h3 { font: 900 18px var(--mincho); letter-spacing: .1em; margin: 26px 0 10px; display: flex; gap: 10px; align-items: baseline; }
+  section h3 small { font: 13px sans-serif; color: var(--dim); letter-spacing: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+  /* カード。枠の色はオーバーレイのカードと同じ考え方（N=墨 / R=銀 / SR=金 / SSR=金と朱 / UR=虹） */
+  .card { position: relative; aspect-ratio: 2 / 3; border-radius: 10px; padding: 5px; background: var(--frame); border: 0;
+          display: flex; flex-direction: column; gap: 3px; box-shadow: 0 4px 12px rgba(0,0,0,.5); color: inherit; font: inherit; }
+  button.card { cursor: zoom-in; }
+  button.card:hover, button.card:focus-visible { transform: translateY(-3px); outline: 2px solid var(--gold); outline-offset: 2px; }
+  .card .nm { font: 900 13px var(--mincho); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+              background: #0e1325; color: #f4e6c0; border-radius: 3px; padding: 2px 4px; }
+  .card .art { flex: 1; border-radius: 3px; background: #0b0f1d center 30% / cover; display: grid; place-items: center;
+               font: 900 44px var(--mincho); color: rgba(244,230,192,.15); }
+  .card .ft { font-size: 10px; display: flex; justify-content: space-between; color: var(--ink); padding: 0 2px; }
+  .card .cnt { position: absolute; top: -7px; right: -7px; background: #ff3b5c; color: #fff; font: 900 12px sans-serif;
+               border-radius: 99px; padding: 1px 7px; border: 2px solid #fff; }
+  .card.no { background: #1a1f33; }
+  .card.no .art { background-image: var(--back); filter: grayscale(.6) brightness(.45); }
+  .card.no .nm { color: var(--dim); }
+  .r-N { --frame: linear-gradient(160deg, #222b40, #0f131e); --ink: #d8b863; }
+  .r-R { --frame: linear-gradient(135deg, #f4f6f8, #9aa5b1 30%, #eef1f4 50%, #7d8894 75%, #dfe4e9); --ink: #1d2430; }
+  .r-SR { --frame: linear-gradient(135deg, #fff3b0, #c8961e 30%, #ffeaa5 50%, #a87410 75%, #f6dc8a); --ink: #3a2500; }
+  .r-SSR { --frame: linear-gradient(135deg, #fff3b0, #c8961e 30%, #ffeaa5 50%, #a87410 75%, #f6dc8a); --ink: #5a0d0d; }
+  .r-SSR.card:not(.no) { box-shadow: inset 0 0 0 2px #9b1c1c, 0 0 14px rgba(255,190,60,.5); }
+  .r-UR { --frame: linear-gradient(135deg, #ff5f6d, #ffc371, #47e891, #3fa7ff, #b06bff); --ink: #fff; }
+  .r-UR .ft { text-shadow: 0 0 3px #000; }
+  dialog { border: 0; padding: 0; background: transparent; max-width: min(92vw, 480px); }
+  dialog::backdrop { background: rgba(0,0,0,.8); }
+  dialog { overflow: visible; }
+  dialog img { max-width: 100%; max-height: 80vh; margin: 0 auto; border-radius: 12px; display: block; }
+  dialog p { text-align: center; color: #fff; margin: 8px 0 0; font: 900 18px var(--mincho); }
+  dialog p small { display: block; font: 12px sans-serif; color: #ccc; }
+  footer { color: var(--dim); font-size: 12px; text-align: center; margin-top: 40px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>妖怪ガチャ図鑑</h1>
+  <p class="sub">さんたくろす の配信のチャンネルポイント「妖怪ガチャ」で集めたカード。<span id="updated"></span></p>
+  <div class="find">
+    <label for="q" hidden>名前でさがす</label>
+    <input id="q" type="search" placeholder="名前でさがす（Twitch の表示名）" list="names" autocomplete="off">
+    <datalist id="names"></datalist>
+  </div>
+  <ul class="ranking" id="ranking" aria-label="集めた人"></ul>
+  <div id="view"><p class="empty">読み込み中…</p></div>
+  <footer>カードの絵は AI で作っています（絵師名のかっこ内が使った AI）。</footer>
+</main>
+<dialog id="big"><img alt=""><p></p></dialog>
+<script>
+  const RARITIES = ["UR", "SSR", "SR", "R", "N"];
+  const BACK = "cards/card-back.jpg";
+  const el = (tag, props = {}, ...kids) => {
+    const n = Object.assign(document.createElement(tag), props);
+    n.append(...kids);
+    return n;
+  };
+  let data;
+
+  function cardEl(c, count) {
+    const own = count > 0;
+    const art = el("div", { className: "art" });
+    if (own && c.img) art.style.backgroundImage = `url("${encodeURI(c.img)}")`;
+    else if (own) art.textContent = c.yokai[0]; // 絵がまだ無いカード
+    const card = el(own ? "button" : "div", { className: `card r-${c.rarity}${own ? "" : " no"}` },
+      el("div", { className: "nm", textContent: own ? c.yokai : "？？？" }), art,
+      el("div", { className: "ft" }, el("b", { textContent: c.rarity }), el("span", { textContent: own ? c.artist : "" })));
+    if (!own) card.style.setProperty("--back", `url("${BACK}")`);
+    if (count > 1) card.append(el("span", { className: "cnt", textContent: `×${count}` }));
+    if (own) {
+      card.type = "button";
+      card.setAttribute("aria-label", `${c.yokai}（${c.rarity}・illust: ${c.artist}）を大きく見る`);
+      card.onclick = () => show(c);
+    }
+    return card;
+  }
+
+  function show(c) {
+    const d = document.getElementById("big");
+    const img = d.querySelector("img");
+    img.hidden = !c.img;
+    if (c.img) { img.src = encodeURI(c.img); img.alt = c.yokai; }
+    d.querySelector("p").replaceChildren(`${c.rarity}『${c.yokai}』`, el("small", { textContent: `illust: ${c.artist}（${c.ai}）` }));
+    d.showModal();
+  }
+  document.getElementById("big").onclick = (e) => e.currentTarget.close();
+
+  function render(name) {
+    const view = document.getElementById("view");
+    for (const b of document.querySelectorAll("#ranking button")) b.setAttribute("aria-pressed", String(b.dataset.name === name));
+    const u = data.users.find((x) => x.name === name) ?? data.users.find((x) => x.name.toLowerCase() === (name ?? "").toLowerCase());
+    if (!u) {
+      view.replaceChildren(el("p", { className: "empty", textContent: name ? `「${name}」の図鑑は見つからなかった。まだガチャを引いてないかも？` : "上の名前をえらぶか、名前でさがしてね。" }));
+      return;
+    }
+    const have = Object.keys(u.owned).length;
+    const bar = el("div", { className: "bar" }, el("span"));
+    bar.firstChild.style.width = `${(have / data.total) * 100}%`;
+    const head = el("div", { className: "who" },
+      el("h2", { textContent: `${u.name} の図鑑` }),
+      el("div", { className: "stats", textContent: `${have} / ${data.total} 種　別絵柄 ${u.alts.length} / ${data.altTotal}　${u.pulls} 枚引いた` }), bar);
+    const sections = RARITIES.map((r) => {
+      const list = data.cards.filter((c) => c.rarity === r);
+      const got = list.filter((c) => u.owned[c.yokai]).length;
+      return el("section", {}, el("h3", { textContent: r }, el("small", { textContent: `${got} / ${list.length}` })),
+        el("div", { className: "grid" }, ...list.map((c) => cardEl(c, u.owned[c.yokai] ?? 0))));
+    });
+    const alts = el("section", {}, el("h3", { textContent: "別絵柄" }, el("small", { textContent: `${u.alts.length} / ${data.altTotal}` })),
+      el("div", { className: "grid" }, ...data.alts.map((c) => cardEl(c, u.alts.includes(c.key) ? 1 : 0))));
+    view.replaceChildren(head, ...sections, alts);
+    document.title = `${u.name} の図鑑 | 妖怪ガチャ図鑑`;
+  }
+
+  function pick(name) {
+    const url = new URL(location.href);
+    if (name) url.searchParams.set("name", name); else url.searchParams.delete("name");
+    history.replaceState(null, "", url);
+    document.getElementById("q").value = name ?? "";
+    render(name);
+  }
+
+  // data.json はボットが更新する。キャッシュで古い図鑑が出ないよう毎回取り直す
+  fetch(`data.json?t=${Date.now()}`).then((r) => r.json()).then((d) => {
+    data = d;
+    document.getElementById("updated").textContent = `（${new Date(d.updated).toLocaleString("ja-JP")} 更新）`;
+    document.getElementById("names").replaceChildren(...d.users.map((u) => el("option", { value: u.name })));
+    document.getElementById("ranking").replaceChildren(...d.users.slice(0, 30).map((u) => {
+      const b = el("button", { type: "button", textContent: u.name }, el("small", { textContent: `${Object.keys(u.owned).length}種` }));
+      b.dataset.name = u.name;
+      b.onclick = () => pick(u.name);
+      return el("li", {}, b);
+    }));
+    const q = document.getElementById("q");
+    q.onchange = () => pick(q.value.trim());
+    const name = new URLSearchParams(location.search).get("name") ?? d.users[0]?.name;
+    q.value = name ?? "";
+    render(name);
+  }).catch(() => {
+    document.getElementById("view").replaceChildren(el("p", { className: "empty", textContent: "図鑑を読み込めなかった。少し待ってから開き直してね。" }));
+  });
+</script>
+</body>
+</html>
